@@ -2,12 +2,12 @@ import random
 import re
 
 COLORS = {
-    "1": ("Green",  "#142a20"),
-    "2": ("Blue",   "#14243a"),
-    "3": ("Purple", "#281b35"),
-    "4": ("Red",    "#351d1d"),
-    "5": ("Amber",  "#352b17"),
-    "6": ("Teal",   "#153033"),
+    "1": ("Green",   "#142a20"),
+    "2": ("Blue",    "#14243a"),
+    "3": ("Purple",  "#281b35"),
+    "4": ("Red",     "#351d1d"),
+    "5": ("Amber",   "#352b17"),
+    "6": ("Teal",    "#153033"),
     "0": ("Default", "#1C1F26"),
 }
 
@@ -16,35 +16,56 @@ def main(args):
     print("Choose terminal background:\n")
 
     for key, (name, color) in COLORS.items():
-        rgb = tuple(bytes.fromhex(color[1:]))
-        swatch = f"\033[48;2;{rgb[0]};{rgb[1]};{rgb[2]}m    \033[0m"
+        r, g, b = bytes.fromhex(color[1:])
+        swatch = f"\033[48;2;{r};{g};{b}m    \033[0m"
         print(f"  {key}  {swatch}  {name}")
 
     print("\n  r  Random color")
+    print("  q  Cancel")
     print("  Or enter a custom hex color.")
 
-    choice = input("\nColor: ").strip()
+    while True:
+        try:
+            choice = input("\nColor: ").strip().lower()
+        except (KeyboardInterrupt, EOFError):
+            return None
 
-    if choice == "r":
-        return random.choice([
-            v[1] for k, v in COLORS.items() if k != "0"
-        ])
+        if choice == "q":
+            return None
 
-    if choice in COLORS:
-        return COLORS[choice][1]
+        if choice == "r":
+            return random.choice([
+                value[1]
+                for key, value in COLORS.items()
+                if key != "0"
+            ])
 
-    if re.fullmatch(r"#[0-9a-fA-F]{6}", choice):
-        return choice
+        if choice in COLORS:
+            return COLORS[choice][1]
 
-    return ""
+        if re.fullmatch(r"#[0-9a-f]{6}", choice):
+            return choice
+
+        print("Invalid color. Try again.")
 
 
 def handle_result(args, answer, target_window_id, boss):
+    if not answer:
+        return
+
     window = boss.window_id_map.get(target_window_id)
 
-    if window and answer:
+    if window is None:
+        return
+
+    try:
         boss.call_remote_control(window, (
             "set-colors",
-            f"--match=id:{target_window_id}",
             f"background={answer}",
         ))
+    except Exception:
+        import traceback
+        boss.show_error(
+            "Background picker",
+            traceback.format_exc(),
+        )
